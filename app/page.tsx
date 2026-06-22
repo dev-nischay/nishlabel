@@ -1,65 +1,136 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useEffect } from "react";
+import Navbar from "@/components/navbar";
+import { useCartStore } from "@/lib/cart-store";
+import { PRODUCTS, Product } from "@/lib/products";
+import { HeroBanner } from "@/components/hero-banner";
+import { FiltersSidebar } from "@/components/filters-sidebar";
+import { ProductCard } from "@/components/product-card";
 
 export default function Home() {
+  const [mounted, setMounted] = useState(false);
+  const addItem = useCartStore((state) => state.addItem);
+
+  // Filters State
+  const [selectedColorFilter, setSelectedColorFilter] = useState<string>("all");
+  const [selectedSizeFilter, setSelectedSizeFilter] = useState<string>("all");
+  const [sortOption, setSortOption] = useState<string>("default");
+
+  // Selection states for cards (so each card can have its size/color selected)
+  const [cardSelections, setCardSelections] = useState<
+    Record<string, { color: string; size: string }>
+  >({});
+
+  const [addedItemMessage, setAddedItemMessage] = useState<string | null>(null);
+
+  // Hydration fix
+  useEffect(() => {
+    setMounted(true);
+    // Initialize default selections for each product card
+    const defaults: Record<string, { color: string; size: string }> = {};
+    PRODUCTS.forEach((p) => {
+      defaults[p.id] = { color: p.colors[0], size: p.sizes[0] };
+    });
+    setCardSelections(defaults);
+  }, []);
+
+  const handleCardColorChange = (productId: string, color: string) => {
+    setCardSelections((prev) => ({
+      ...prev,
+      [productId]: { ...prev[productId], color },
+    }));
+  };
+
+  const handleCardSizeChange = (productId: string, size: string) => {
+    setCardSelections((prev) => ({
+      ...prev,
+      [productId]: { ...prev[productId], size },
+    }));
+  };
+
+  const triggerToast = (message: string) => {
+    setAddedItemMessage(message);
+    setTimeout(() => {
+      setAddedItemMessage(null);
+    }, 3000);
+  };
+
+  const handleAddToCart = (product: Product, color: string, size: string) => {
+    addItem(product, color, size);
+    triggerToast(`Added ${product.name} (${size}/${color}) to cart`);
+  };
+
+  // Filter & Sort Logic
+  const filteredProducts = PRODUCTS.filter((product) => {
+    const matchesColor =
+      selectedColorFilter === "all" || product.colors.includes(selectedColorFilter);
+    const matchesSize =
+      selectedSizeFilter === "all" || product.sizes.includes(selectedSizeFilter);
+    return matchesColor && matchesSize;
+  }).sort((a, b) => {
+    if (sortOption === "price-asc") return a.price - b.price;
+    if (sortOption === "price-desc") return b.price - a.price;
+    if (sortOption === "name-asc") return a.name.localeCompare(b.name);
+    return 0; // Default
+  });
+
+  if (!mounted) return null;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="min-h-screen flex flex-col bg-neutral-50 dark:bg-neutral-950 transition-colors duration-300">
+      <Navbar />
+      <HeroBanner />
+
+      {/* Main E-commerce Catalog Section */}
+      <main className="container mx-auto px-4 py-12 max-w-7xl flex-1 flex flex-col lg:flex-row gap-8">
+        
+        <FiltersSidebar 
+          selectedColorFilter={selectedColorFilter}
+          setSelectedColorFilter={setSelectedColorFilter}
+          selectedSizeFilter={selectedSizeFilter}
+          setSelectedSizeFilter={setSelectedSizeFilter}
+          sortOption={sortOption}
+          setSortOption={setSortOption}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+
+        {/* Product Grid Area */}
+        <section className="flex-1 space-y-6">
+          <div className="flex justify-between items-center text-sm text-neutral-500 dark:text-neutral-400">
+            <p>{filteredProducts.length} premium pieces found</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
+            {filteredProducts.map((product) => {
+              const selection = cardSelections[product.id] || {
+                color: product.colors[0],
+                size: product.sizes[0],
+              };
+
+              return (
+                <ProductCard 
+                  key={product.id}
+                  product={product}
+                  selection={selection}
+                  onColorChange={handleCardColorChange}
+                  onSizeChange={handleCardSizeChange}
+                  onAddToCart={handleAddToCart}
+                />
+              );
+            })}
+          </div>
+        </section>
       </main>
+
+      {/* Floating success banner */}
+      {addedItemMessage && (
+        <div className="fixed bottom-6 right-6 z-50 bg-black/95 dark:bg-white/95 text-white dark:text-black text-xs font-semibold px-5 py-3.5 shadow-2xl rounded-2xl flex items-center gap-3 backdrop-blur-md animate-in slide-in-from-bottom duration-300">
+          <div className="h-5 w-5 rounded-full bg-green-500 text-white flex items-center justify-center font-bold">
+            ✓
+          </div>
+          <span>{addedItemMessage}</span>
+        </div>
+      )}
     </div>
   );
 }
