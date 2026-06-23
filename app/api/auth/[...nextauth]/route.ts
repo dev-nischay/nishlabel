@@ -1,41 +1,99 @@
 import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import type { NextAuthOptions } from "next-auth";
-const authOptions:NextAuthOptions = {
+import type {  NextAuthOptions } from "next-auth";
+import { prisma } from "@/prisma/db";
+import bcrypt from "bcrypt"
+
+
+
+export const authOptions:NextAuthOptions = {
   providers: [
     CredentialsProvider({
       name: "login with emaiil",
+      
+
       credentials: {
         email: { label: "Email", type: "email", placeholder: "johnsnow@gmail.com" },
         password: { label: "Password", type: "password", placeholder: "*******" },
       },
+
+
       async authorize(credentials, req) {
-        // get data from the fields
         const email = credentials?.email;
-        let password = credentials?.password;
+        const password = credentials?.password;
 
-        // check is the user real by doing a db call
 
-        // for example it returned a user like this
-        const user = {
-          id: "1",
-          email: "nischay@gmail.com",
-        };
+        const user = await prisma.user.findUnique({where:{email}})
 
-        if (user) {
-          console.log(user);
-		          // Any object returned will be saved in `user` property of the JWT
-          return user;
+        if (user && email && password) {
+          
+           const compare = await bcrypt.compare(password,user.password)
+
+            if(!compare){
+              // show incorect password errir 
+              return null
+            }
+
+
+           return {
+            userId:user.id,
+            id:String(user.id),
+            name: user.username,
+            email: user.email,
+            username:user.username
+          };
+
+
+          
+
         } else {
-          //  you have to return null if the user dosen't exists in the db so an error can be displayed
           return null;
-
-          // You can also Reject this callback with an Error thus the user will be sent to the error page with the error message as a query parameter
         }
+         
+
       },
-    }),
+
+      
+  
+    },
+    
+  ),
+
+
   ],
-  secret:process.env.NEXTAUTH_SECRET
+
+  secret:process.env.NEXTAUTH_SECRET,
+  callbacks:{
+
+    async jwt({token,user}) {
+
+      if(user){
+        token.email = user.email!
+        token.name = user.name
+        token.userId = user.userId
+      }
+        
+        return token
+    },
+
+    async session({session,token}) {
+
+      if(token && token.username && token.userId){
+        session.user = {
+          ...session.user,
+          userId:token.userId,
+          username:token.username
+        }
+      }
+      return session
+    },
+
+    async redirect({baseUrl}) {
+        return `${baseUrl}/`
+    },
+    
+  }
+  
 }
 
  const handler = NextAuth(authOptions)
